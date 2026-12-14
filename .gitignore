@@ -4,3 +4,4 @@ app/bundle/
 *.log
 .DS_Store
 Thumbs.db
+app/.anna/dev-app.json
