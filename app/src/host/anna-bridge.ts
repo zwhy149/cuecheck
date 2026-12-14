@@ -99,6 +99,17 @@ export class AnnaHostBridge {
       this.anna = runtime;
       this.connected = true;
 
+      // Apply initial host theme/locale immediately (and URL params fallback) so first paint matches Anna OS
+      const params = new URLSearchParams(window.location.search);
+      const initTheme = runtime.theme || params.get('theme');
+      if ((initTheme === 'light' || initTheme === 'dark') && callbacks.onTheme) {
+        callbacks.onTheme(initTheme);
+      }
+      const initLocale = runtime.locale || params.get('lang');
+      if (initLocale && callbacks.onLocale) {
+        callbacks.onLocale(initLocale.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en');
+      }
+
       if (typeof runtime.onThemeChange === 'function' && callbacks.onTheme) {
         runtime.onThemeChange(({ theme }) => {
           if (theme === 'light' || theme === 'dark') callbacks.onTheme!(theme);
@@ -261,6 +272,13 @@ export class AnnaHostBridge {
 
       const unwrapped = unwrapRpcResponse(raced);
       if (!unwrapped.ok) {
+        if (unwrapped.code === 'llm_disabled' || unwrapped.code === 'not_implemented') {
+          return {
+            ok: false,
+            errorCode: unwrapped.code,
+            errorMessage: 'AI model is disabled by host runtime (--no-llm). All local editing and export workflows remain 100% available at 0 Energy.',
+          };
+        }
         return {
           ok: false,
           errorCode: unwrapped.code,

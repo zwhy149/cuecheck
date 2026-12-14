@@ -56,7 +56,7 @@ function classifyUnit(rawUnit: string | undefined): string | null {
 }
 
 const NUMBER_WITH_UNIT_RE =
-  /([+-])?\s*([$¥￥€])?\s*(\d+(?:[.,]\d+)?)\s*(%|milliseconds?|ms|seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|yrs?|kilometers?|km|meters?|kilograms?|kg|gb|mb|usd|rmb|cny|eur|dollars?|euros?|毫秒|秒钟|秒|分钟|分|小时|天|日|周|个月|年|美元|美金|人民币|欧元|元|公里|千米|米|公斤|千克)?/gi;
+  /([+-])?\s*([$¥￥€])?\s*(\d+(?:[.,]\d+)?)\s*(%|milliseconds?|ms|seconds?|secs?|s(?![A-Za-z])|minutes?|mins?|min(?![A-Za-z])|hours?|hrs?|hr(?![A-Za-z])|h(?![A-Za-z])|days?|weeks?|months?|years?|yrs?|kilometers?|km|meters?|metres?|m(?![A-Za-z])|kilograms?|kg|gb|mb|usd|rmb|cny|eur|dollars?|euros?|毫秒|秒钟|秒|分钟|分|小时|天|日|周|个月|年|美元|美金|人民币|欧元|元|公里|千米|米|公斤|千克)?/gi;
 
 export function extractNumberTokens(text: string): NumberToken[] {
   const out: NumberToken[] = [];

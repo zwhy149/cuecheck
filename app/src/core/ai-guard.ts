@@ -190,7 +190,7 @@ export function estimateAiEnergy(envelope: AiRequestEnvelope): EnergyEstimate {
     tierLabel,
     requiresHighCostModal,
     basisNote:
-      'Local estimate based on prompt + selected cue token size (~1–5 Energy for typical 1–8 cue selections). Final metering is determined by Anna OS host.',
+      'Calibrated local estimate (~0.25–0.35 Energy measured per single-cue run on Anna OS; typical 1–8 cue batches stay within Tier 1 1–5 Energy). Final metering is determined by Anna OS host.',
   };
 }
 

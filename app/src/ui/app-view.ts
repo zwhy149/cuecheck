@@ -19,6 +19,7 @@ export class CueCheckAppView {
   private videoTimeBadge: HTMLElement;
   private isComposing = false;
   private pendingRenderAfterCompose = false;
+  private pendingTextEdit: { track: TrackId; cueId: string; value: string; timer: number } | null = null;
 
   // Hidden reusable file inputs so real Playwright setInputFiles & user clicks work cleanly
   private sourceFileInput: HTMLInputElement;
@@ -212,8 +213,29 @@ export class CueCheckAppView {
     }
   }
 
+  private flushActiveEditor(): void {
+    if (this.pendingTextEdit) {
+      const { track, cueId, value, timer } = this.pendingTextEdit;
+      clearTimeout(timer);
+      this.pendingTextEdit = null;
+      this.store.updateCueText(track, cueId, value);
+    }
+    const activeEl = document.activeElement;
+    if (activeEl instanceof HTMLTextAreaElement && activeEl.dataset.focusKey?.startsWith('text:')) {
+      const parts = activeEl.dataset.focusKey.split(':');
+      const trk = parts[1] as TrackId;
+      const cid = parts.slice(2).join(':');
+      if (trk && cid) this.store.updateCueText(trk, cid, activeEl.value);
+    } else if (activeEl instanceof HTMLInputElement) {
+      if (activeEl.dataset.focusKey?.startsWith('start:') || activeEl.dataset.focusKey?.startsWith('end:')) {
+        activeEl.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }
+  }
+
   private renderTopBar(lang: 'en' | 'zh-CN'): HTMLElement {
     const s = this.store;
+    const hasAnyCues = s.data.sourceCues.length > 0 || s.data.targetCues.length > 0;
     return h(
       'header',
       { className: 'cc-topbar' },
@@ -298,7 +320,10 @@ export class CueCheckAppView {
             type: 'button',
             className: 'btn',
             dataset: { testid: 'btn-save-project' },
-            onClick: () => void s.saveProjectLocally(),
+            onClick: () => {
+              this.flushActiveEditor();
+              void s.saveProjectLocally();
+            },
           },
           t(lang, 'saveProject'),
         ),
@@ -359,7 +384,9 @@ export class CueCheckAppView {
             type: 'button',
             className: 'btn btn-primary',
             dataset: { testid: 'btn-open-export' },
+            disabled: !hasAnyCues,
             onClick: () => {
+              this.flushActiveEditor();
               s.ui.modal = 'export';
               s.clearToast();
             },
@@ -433,7 +460,9 @@ export class CueCheckAppView {
             type: 'button',
             className: 'btn btn-xs',
             dataset: { testid: 'btn-batch-shift' },
+            disabled: s.data.sourceCues.length === 0 && s.data.targetCues.length === 0,
             onClick: () => {
+              this.flushActiveEditor();
               s.ui.modal = 'batch_shift';
               s.clearToast();
             },
@@ -1012,6 +1041,19 @@ export class CueCheckAppView {
     const durMs = cue.endMs - cue.startMs;
     const metrics = computeLineMetrics(cue.text, durMs);
     const isModified = cue.text !== cue.originalText || cue.startMs !== cue.originalStartMs || cue.endMs !== cue.originalEndMs;
+    const trackCues = track === 'source' ? s.data.sourceCues : s.data.targetCues;
+    const isLastOnTrack = trackCues[trackCues.length - 1]?.id === cue.id;
+
+    const charsPill = h(
+      'span',
+      { className: `cc-metric-pill ${metrics.maxLineChars > maxChars ? 'over' : ''}`, dataset: { testid: `${track}-${cueNum}-chars` } },
+      `${metrics.maxLineChars}/${maxChars}ch`,
+    );
+    const cpsPill = h(
+      'span',
+      { className: `cc-metric-pill ${metrics.cps !== null && metrics.cps > maxCps ? 'over' : ''}`, dataset: { testid: `${track}-${cueNum}-cps` } },
+      `${metrics.cps !== null ? metrics.cps.toFixed(1) : '--'} CPS`,
+    );
 
     const handleTimeCommit = (which: 'start' | 'end', rawVal: string) => {
       if (cue.locked) {
@@ -1066,14 +1108,33 @@ export class CueCheckAppView {
       },
       onCompositionend: (e: Event) => {
         this.isComposing = false;
-        s.updateCueText(track, cue.id, (e.target as HTMLTextAreaElement).value);
+        const val = (e.target as HTMLTextAreaElement).value;
+        s.updateCueText(track, cue.id, val);
         if (this.pendingRenderAfterCompose) {
           this.pendingRenderAfterCompose = false;
           this.render();
         }
       },
+      onInput: (e: Event) => {
+        // Live in-place char/CPS feedback without full DOM re-render (preserves cursor, IME & native undo!)
+        if (this.isComposing) return;
+        const liveVal = (e.target as HTMLTextAreaElement).value;
+        const live = computeLineMetrics(liveVal, durMs);
+        charsPill.textContent = `${live.maxLineChars}/${maxChars}ch`;
+        charsPill.classList.toggle('over', live.maxLineChars > maxChars);
+        cpsPill.textContent = `${live.cps !== null ? live.cps.toFixed(1) : '--'} CPS`;
+        cpsPill.classList.toggle('over', live.cps !== null && live.cps > maxCps);
+      },
       onChange: (e: Event) => {
-        if (!this.isComposing) s.updateCueText(track, cue.id, (e.target as HTMLTextAreaElement).value);
+        if (this.isComposing) return;
+        const val = (e.target as HTMLTextAreaElement).value;
+        // Defer full DOM re-render briefly so blur->change never destroys a toolbar button mid-click!
+        if (this.pendingTextEdit) clearTimeout(this.pendingTextEdit.timer);
+        const timer = window.setTimeout(() => {
+          this.pendingTextEdit = null;
+          s.updateCueText(track, cue.id, val);
+        }, 120);
+        this.pendingTextEdit = { track, cueId: cue.id, value: val, timer };
       },
       onFocus: () => {
         s.ui.activeCueId = cue.id;
@@ -1103,16 +1164,8 @@ export class CueCheckAppView {
           'div',
           { className: 'cc-metrics-row mono' },
           h('span', { className: 'cc-metric-pill' }, formatDurationSeconds(cue.startMs, cue.endMs)),
-          h(
-            'span',
-            { className: `cc-metric-pill ${metrics.maxLineChars > maxChars ? 'over' : ''}` },
-            `${metrics.maxLineChars}/${maxChars}ch`,
-          ),
-          h(
-            'span',
-            { className: `cc-metric-pill ${metrics.cps !== null && metrics.cps > maxCps ? 'over' : ''}` },
-            `${metrics.cps !== null ? metrics.cps.toFixed(1) : '--'} CPS`,
-          ),
+          charsPill,
+          cpsPill,
         ),
       ),
       textarea,
@@ -1143,6 +1196,7 @@ export class CueCheckAppView {
           {
             type: 'button',
             className: 'btn btn-xs',
+            disabled: isLastOnTrack,
             onClick: () => s.mergeCueWithNext(track, cue.id),
           },
           t(lang, 'mergeNext'),
@@ -1343,7 +1397,19 @@ export class CueCheckAppView {
         ),
       ),
       filtered.length === 0
-        ? h('div', { className: 'cc-badge ok', dataset: { testid: 'qa-zero-issues' }, style: 'white-space:normal;padding:10px;' }, t(lang, 'zeroIssues'))
+        ? s.data.sourceCues.length === 0 && s.data.targetCues.length === 0
+          ? h(
+              'div',
+              { className: 'cc-badge', dataset: { testid: 'qa-empty-hint' }, style: 'white-space:normal;padding:10px;' },
+              lang === 'zh-CN'
+                ? '导入字幕轨或载入示例后，此处将自动显示实时质量检查结果。'
+                : 'Import subtitle tracks or load the sample to start real-time quality checks.',
+            )
+          : h(
+              'div',
+              { className: 'cc-badge ok', dataset: { testid: 'qa-zero-issues' }, style: 'white-space:normal;padding:10px;' },
+              t(lang, 'zeroIssues'),
+            )
         : h(
             'div',
             { style: 'display:flex;flex-direction:column;gap:6px;', dataset: { testid: 'qa-issue-list' } },

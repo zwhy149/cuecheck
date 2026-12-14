@@ -375,14 +375,21 @@ export class CueCheckStore {
     return out;
   }
 
-  private commit(mutator: (draft: EditableDataModel) => void, label: string, markDirty = true): void {
+  private commit(
+    mutator: (draft: EditableDataModel) => void,
+    label: string,
+    markDirty = true,
+    preserveAiBatch = false,
+  ): void {
     const next = structuredClone(this.data);
     mutator(next);
     next.projectVersion += 1;
     this.data = next;
     this.history.push(this.data, label);
     if (markDirty) this.ui.dirty = true;
-    this.invalidatePendingAi();
+    if (!preserveAiBatch) {
+      this.invalidatePendingAi();
+    }
     this.recompute();
     this.emit();
   }
@@ -1011,19 +1018,35 @@ export class CueCheckStore {
   acceptAiProposal(proposalId: string): void {
     const p = this.ui.aiProposals.find((x) => x.id === proposalId);
     if (!p || !p.valid || p.status !== 'pending') return;
-    const remaining = this.ui.aiProposals.map((x) =>
+    const currentCue = this.data.targetCues.find((c) => c.id === p.cueId);
+    if (!currentCue || currentCue.text !== p.originalTranslation) {
+      this.notify(
+        'warning',
+        this.ui.uiLanguage === 'zh-CN'
+          ? '该句已在本地修改，已拦截旧 AI 建议以防覆盖。'
+          : 'This cue was already modified locally; stale AI proposal blocked.',
+      );
+      this.ui.aiProposals = this.ui.aiProposals.filter((x) => x.id !== proposalId);
+      this.emit();
+      return;
+    }
+
+    // Preserve sibling pending proposals from the same AI batch so users can review & accept item-by-item
+    this.ui.aiProposals = this.ui.aiProposals.map((x) =>
       x.id === proposalId ? { ...x, status: 'accepted' as const } : x,
     );
-    this.commit((d) => {
-      const cue = d.targetCues.find((c) => c.id === p.cueId);
-      if (cue) {
-        cue.text = p.candidate;
-        cue.version += 1;
-      }
-    }, `accept AI edit (${p.id})`);
-    // Keep remaining sibling proposals ONLY if not invalidated? Spec says edits invalidate stale AI suggestions.
-    this.ui.aiProposals = remaining.filter((x) => x.status === 'accepted');
-    this.emit();
+    this.commit(
+      (d) => {
+        const cue = d.targetCues.find((c) => c.id === p.cueId);
+        if (cue) {
+          cue.text = p.candidate;
+          cue.version += 1;
+        }
+      },
+      `accept AI edit (${p.id})`,
+      true,
+      true,
+    );
   }
 
   rejectAiProposal(proposalId: string): void {

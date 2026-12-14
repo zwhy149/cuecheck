@@ -478,6 +478,48 @@ test('glossary consistency and number/unit change warnings detect real discrepan
   });
   assert.ok(issues.some((i: any) => i.type === 'glossary_mismatch'));
   assert.ok(issues.some((i: any) => i.type === 'number_unit_mismatch'));
+
+  // Abbreviated units (15s / 2h / 100m) must match their localized Chinese units without false positives
+  const abbrSrc: CueRecord[] = [
+    {
+      id: 'as1',
+      track: 'source',
+      externalId: '1',
+      startMs: 0,
+      endMs: 3000,
+      originalStartMs: 0,
+      originalEndMs: 3000,
+      originalText: 'Wait 15s and walk 100m in 2h.',
+      text: 'Wait 15s and walk 100m in 2h.',
+      locked: false,
+      version: 1,
+    },
+  ];
+  const abbrTgt: CueRecord[] = [
+    {
+      id: 'at1',
+      track: 'target',
+      externalId: '1',
+      startMs: 0,
+      endMs: 3000,
+      originalStartMs: 0,
+      originalEndMs: 3000,
+      originalText: '等待 15 秒并在 2 小时内走 100 米。',
+      text: '等待 15 秒并在 2 小时内走 100 米。',
+      locked: false,
+      version: 1,
+    },
+  ];
+  const abbrAlign = alignTracks(abbrSrc, abbrTgt, EMPTY_OVERRIDES, 0.5);
+  const abbrIssues = runQaChecks({
+    sourceCues: abbrSrc,
+    targetCues: abbrTgt,
+    alignment: abbrAlign,
+    thresholds: { ...ACCEPTANCE_THRESHOLDS, targetMaxCharsPerLine: 40 },
+    glossary: [],
+    ignoredIssues: [],
+  });
+  assert.equal(abbrIssues.filter((i) => i.type === 'number_unit_mismatch').length, 0);
 });
 
 test('5000 synthetic bilingual cues import, align, and QA re-check execute smoothly without O(N*M) stall', () => {
