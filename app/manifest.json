@@ -1,0 +1,39 @@
+{
+  "schema": 4,
+  "required_executas": [],
+  "optional_executas": [],
+  "system_prompt_addendum": "The user has CueCheck open (a local-first bilingual subtitle quality control workspace for SRT and WebVTT). All parsing, timeline alignment, QA diagnostics, local video preview, editing, and SRT/VTT/CSV exports run locally at zero Energy cost. Do not suggest uploading full subtitle files or video files. Only assist with specific user-selected subtitle cues when explicitly asked.",
+  "tags": ["productivity", "video", "subtitles", "localization", "srt", "webvtt", "creator-tools"],
+  "ui": {
+    "bundle": {
+      "format": "static-spa",
+      "entry": "index.html",
+      "external_origins": []
+    },
+    "views": [
+      {
+        "name": "main",
+        "title": "CueCheck — Bilingual Subtitle QC",
+        "default": true,
+        "entry": "index.html",
+        "min_size": { "w": 360, "h": 480 },
+        "default_size": { "w": 1280, "h": 780 },
+        "max_size": { "w": 1920, "h": 1200 },
+        "resizable": true,
+        "movable": true,
+        "single_instance": true,
+        "summary_template": "CueCheck: {projectName}",
+        "icon": "app-icon.svg"
+      }
+    ],
+    "form_factors": ["desktop", "mobile"],
+    "browser_permissions": [],
+    "csp_overrides": {},
+    "state_merge": "last_writer_wins"
+  },
+  "dev": {
+    "fixtures": ["fixtures/*.jsonl"],
+    "seed_storage": {},
+    "user_id": 1
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "cuecheck",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CueCheck — Bilingual Subtitle Quality Control Workspace for Anna OS",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/core.test.ts tests/ai-guard.test.ts",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "validate:anna": "anna-app validate --strict --manifest manifest.json --bundle bundle"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.19.2",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0"
+  }
+}

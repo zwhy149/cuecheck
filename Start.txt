@@ -1,0 +1,5 @@
+请打开当前工作区根目录的 CueCheck-Antigravity.txt，完整阅读并按其中的任务直接开发 CueCheck。先检查现有项目与 .agents/skills/cuecheck-studio/SKILL.md，使用项目自带的测试素材和规则，不要重复初始化。
+
+在独立参考目录按主提示词安装并研读 anthropics/skills 的 frontend-design、webapp-testing，以及 obra/superpowers 的 test-driven-development、verification-before-completion。将对照编辑设计、真实文件测试、失败用例先行、交付前复核融合到 cuecheck-studio。核对并补齐已有技能，主项目只新增这一个技能。立即读取并实际应用，不能只报告已经安装。
+
+先在禁用所有模型时走通两轨导入、问题定位、时间调整、手工修复、视频同步和免费导出，再按官方 SDK 接 Anna。用真实下载文件运行随包独立回读器，核对跨轨不误报和 AI 不篡改数字。交付真实可运行的源码与复测证据。环境缺项要如实说明并继续处理独立部分。不要自动发布、上传用户资料或消耗真实额度。
